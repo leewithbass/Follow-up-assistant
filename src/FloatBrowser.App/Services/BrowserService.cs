@@ -1,7 +1,10 @@
-using System.Text.Json;
-using System.Text;
-using System.Net;
 using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Windows.Media;
 using FloatBrowser.App.Application;
 using FloatBrowser.App.Config;
 using FloatBrowser.App.Domain;
@@ -264,90 +267,160 @@ public class BrowserService : IBrowserService
         BrowserStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    private static readonly Lazy<string> BookmarksHomeCss = new(LoadBookmarksHomeCss);
+
+    private static string LoadBookmarksHomeCss()
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+        const string resourceName = "FloatBrowser.App.Resources.BookmarksHome.css";
+        using var stream = assembly.GetManifestResourceStream(resourceName);
+        if (stream is null)
+        {
+            return string.Empty;
+        }
+
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+
+    private static (string ThemeName, string AccentHex, string AccentHoverHex, string AccentFgHex) GetThemeTokens()
+    {
+        var isDark = false;
+        var accent = Color.FromRgb(0x00, 0x67, 0xC0);
+
+        if (System.Windows.Application.Current is { } app)
+        {
+            if (app.TryFindResource("SolidBackgroundFillColorBaseBrush") is SolidColorBrush bgBrush)
+            {
+                var c = bgBrush.Color;
+                var luminance = (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
+                isDark = luminance < 0.5;
+            }
+
+            if (app.TryFindResource("AccentFillColorDefaultBrush") is SolidColorBrush accentBrush)
+            {
+                accent = accentBrush.Color;
+            }
+        }
+
+        var accentLum = (0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B) / 255.0;
+        var accentFgHex = accentLum > 0.55 ? "#000000" : "#ffffff";
+        var hoverDelta = isDark ? -18 : -14;
+        var accentHover = Color.FromRgb(
+            (byte)Math.Clamp(accent.R + hoverDelta, 0, 255),
+            (byte)Math.Clamp(accent.G + hoverDelta, 0, 255),
+            (byte)Math.Clamp(accent.B + hoverDelta, 0, 255));
+
+        return (
+            isDark ? "dark" : "light",
+            $"#{accent.R:X2}{accent.G:X2}{accent.B:X2}",
+            $"#{accentHover.R:X2}{accentHover.G:X2}{accentHover.B:X2}",
+            accentFgHex);
+    }
+
     private static string BuildBookmarksHomeHtml(IReadOnlyList<BookmarkItem> bookmarks)
     {
+        var (themeName, accentHex, accentHoverHex, accentFgHex) = GetThemeTokens();
+        var css = BookmarksHomeCss.Value;
+
         var sb = new StringBuilder();
         sb.AppendLine("<!doctype html>");
-        sb.AppendLine("<html><head><meta charset=\"utf-8\"/><title>Bookmarks</title>");
+        sb.AppendLine($"<html lang=\"zh-CN\" data-theme=\"{themeName}\"><head><meta charset=\"utf-8\"/>");
+        sb.AppendLine("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>");
+        sb.AppendLine("<title>书签主页 - FloatBrowser</title>");
         sb.AppendLine("<style>");
-        sb.AppendLine("body{font-family:'Segoe UI',sans-serif;background:#f7f8fa;color:#1f2937;margin:0;padding:20px;}");
-        sb.AppendLine("h1{margin:0 0 12px;font-size:20px;}");
-        sb.AppendLine(".toolbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;}");
-        sb.AppendLine(".toolbar button{border:1px solid #d1d5db;background:#fff;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px;}");
-        sb.AppendLine(".toolbar button.primary{background:#1f2937;border-color:#1f2937;color:#fff;}");
-        sb.AppendLine(".toolbar button:disabled{opacity:0.5;cursor:not-allowed;}");
-        sb.AppendLine(".meta{color:#6b7280;margin-bottom:18px;}");
-        sb.AppendLine("ul{list-style:none;padding:0;margin:0;display:grid;gap:8px;}");
-        sb.AppendLine("li{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;}");
-        sb.AppendLine(".select-col{display:none;margin-top:3px;}");
-        sb.AppendLine("body.delete-mode .select-col{display:block;}");
-        sb.AppendLine("a{color:#2563eb;text-decoration:none;font-weight:600;}");
-        sb.AppendLine("a:hover{text-decoration:underline;}");
-        sb.AppendLine("body.delete-mode a{color:#111827;pointer-events:none;text-decoration:none;}");
-        sb.AppendLine(".url{font-size:12px;color:#6b7280;display:block;margin-top:4px;}");
+        sb.AppendLine($":root {{ --accent: {accentHex}; --accent-hover: {accentHoverHex}; --accent-fg: {accentFgHex}; }}");
+        sb.AppendLine(css);
         sb.AppendLine("</style></head><body>");
-        sb.AppendLine("<h1>Bookmarks</h1>");
+        sb.AppendLine("<main class=\"page\">");
+        sb.AppendLine("<header class=\"page-header\">");
+        sb.AppendLine("<h1>书签主页</h1>");
+        sb.AppendLine($"<span class=\"meta\">共 {bookmarks.Count} 个书签</span>");
+        sb.AppendLine("</header>");
         sb.AppendLine("<div class=\"toolbar\">");
-        sb.AppendLine("<button id=\"toggle-delete\">Delete mode</button>");
-        sb.AppendLine("<button id=\"select-all\" disabled>Select all</button>");
-        sb.AppendLine("<button id=\"delete-selected\" class=\"primary\" disabled>Delete selected</button>");
+        sb.AppendLine("<button id=\"toggle-delete\" type=\"button\">删除模式</button>");
+        sb.AppendLine("<button id=\"select-all\" type=\"button\" disabled>全选</button>");
+        sb.AppendLine("<button id=\"delete-selected\" type=\"button\" class=\"primary\" disabled>删除选中</button>");
         sb.AppendLine("</div>");
-        sb.AppendLine($"<div class=\"meta\">Total: {bookmarks.Count}</div>");
 
         if (bookmarks.Count == 0)
         {
-            sb.AppendLine("<p>No bookmarks yet. Use the system menu to add bookmarks.</p>");
+            sb.AppendLine("<section class=\"empty-state\" aria-label=\"暂无书签\">");
+            sb.AppendLine("<div class=\"empty-icon\" aria-hidden=\"true\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"currentColor\"><path d=\"M5 3.5A1.5 1.5 0 0 1 6.5 2h7A1.5 1.5 0 0 1 15 3.5v13.7a.5.5 0 0 1-.82.38L10 14.08l-4.18 3.5a.5.5 0 0 1-.82-.38V3.5Z\"/></svg></div>");
+            sb.AppendLine("<p class=\"empty-title\">暂无书签</p>");
+            sb.AppendLine("<p class=\"empty-desc\">可以通过顶部工具栏「更多 → 添加书签」或系统菜单将当前网页保存到这里。</p>");
+            sb.AppendLine("</section>");
         }
         else
         {
-            sb.AppendLine("<ul>");
+            sb.AppendLine("<ul class=\"bookmark-list\">");
             foreach (var item in bookmarks.OrderByDescending(x => x.CreatedAt))
             {
                 var title = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(item.Title) ? item.Url : item.Title);
                 var url = WebUtility.HtmlEncode(item.Url);
                 var createdAt = item.CreatedAt.ToString("O", CultureInfo.InvariantCulture);
-                sb.AppendLine("<li>");
-                sb.AppendLine($"<input class=\"select-col\" type=\"checkbox\" data-url=\"{url}\" data-created-at=\"{createdAt}\" />");
-                sb.AppendLine($"<div><a href=\"{url}\">{title}</a><span class=\"url\">{url}</span></div>");
+                sb.AppendLine("<li class=\"bookmark-item\">");
+                sb.AppendLine($"<input class=\"select-col\" type=\"checkbox\" aria-label=\"选择 {title}\" data-url=\"{url}\" data-created-at=\"{createdAt}\" />");
+                sb.AppendLine("<div class=\"bookmark-content\">");
+                sb.AppendLine($"<a class=\"bookmark-title\" href=\"{url}\">{title}</a>");
+                sb.AppendLine($"<span class=\"bookmark-url\">{url}</span>");
+                sb.AppendLine("</div>");
                 sb.AppendLine("</li>");
             }
 
             sb.AppendLine("</ul>");
         }
 
+        sb.AppendLine("</main>");
         sb.AppendLine("<script>");
         sb.AppendLine("(() => {");
         sb.AppendLine("  const toggleBtn = document.getElementById('toggle-delete');");
         sb.AppendLine("  const selectAllBtn = document.getElementById('select-all');");
         sb.AppendLine("  const deleteBtn = document.getElementById('delete-selected');");
         sb.AppendLine("  const checkboxes = Array.from(document.querySelectorAll('input.select-col'));");
+        sb.AppendLine("  const items = Array.from(document.querySelectorAll('.bookmark-item'));");
         sb.AppendLine("  let deleteMode = false;");
+        sb.AppendLine("  if (checkboxes.length === 0 && toggleBtn) { toggleBtn.disabled = true; }");
+        sb.AppendLine("  const updateSelectionButtons = () => {");
+        sb.AppendLine("    const checkedCount = checkboxes.filter(x => x.checked).length;");
+        sb.AppendLine("    const allChecked = checkboxes.length > 0 && checkedCount === checkboxes.length;");
+        sb.AppendLine("    if (selectAllBtn) {");
+        sb.AppendLine("      selectAllBtn.disabled = !deleteMode || checkboxes.length === 0;");
+        sb.AppendLine("      selectAllBtn.textContent = allChecked ? '取消全选' : '全选';");
+        sb.AppendLine("    }");
+        sb.AppendLine("    if (deleteBtn) {");
+        sb.AppendLine("      deleteBtn.disabled = !deleteMode || checkedCount === 0;");
+        sb.AppendLine("      deleteBtn.textContent = checkedCount > 0 ? `删除选中 (${checkedCount})` : '删除选中';");
+        sb.AppendLine("    }");
+        sb.AppendLine("  };");
         sb.AppendLine("  const setDeleteMode = (enabled) => {");
         sb.AppendLine("    deleteMode = enabled;");
         sb.AppendLine("    document.body.classList.toggle('delete-mode', enabled);");
-        sb.AppendLine("    toggleBtn.textContent = enabled ? 'Exit delete mode' : 'Delete mode';");
-        sb.AppendLine("    selectAllBtn.disabled = !enabled || checkboxes.length === 0;");
-        sb.AppendLine("    deleteBtn.disabled = !enabled || checkboxes.every(x => !x.checked);");
-        sb.AppendLine("    if (!enabled) {");
-        sb.AppendLine("      checkboxes.forEach(x => x.checked = false);");
-        sb.AppendLine("    }");
+        sb.AppendLine("    if (toggleBtn) toggleBtn.textContent = enabled ? '退出删除模式' : '删除模式';");
+        sb.AppendLine("    if (!enabled) { checkboxes.forEach(x => x.checked = false); }");
+        sb.AppendLine("    updateSelectionButtons();");
         sb.AppendLine("  };");
         sb.AppendLine("  toggleBtn?.addEventListener('click', () => setDeleteMode(!deleteMode));");
         sb.AppendLine("  selectAllBtn?.addEventListener('click', () => {");
-        sb.AppendLine("    checkboxes.forEach(x => x.checked = true);");
-        sb.AppendLine("    deleteBtn.disabled = checkboxes.length === 0;");
+        sb.AppendLine("    const shouldSelectAll = checkboxes.some(x => !x.checked);");
+        sb.AppendLine("    checkboxes.forEach(x => x.checked = shouldSelectAll);");
+        sb.AppendLine("    updateSelectionButtons();");
         sb.AppendLine("  });");
-        sb.AppendLine("  checkboxes.forEach(box => box.addEventListener('change', () => {");
-        sb.AppendLine("    deleteBtn.disabled = !deleteMode || checkboxes.every(x => !x.checked);");
+        sb.AppendLine("  checkboxes.forEach(box => box.addEventListener('change', updateSelectionButtons));");
+        sb.AppendLine("  items.forEach(li => li.addEventListener('click', (e) => {");
+        sb.AppendLine("    if (!deleteMode) return;");
+        sb.AppendLine("    if (e.target instanceof HTMLInputElement) return;");
+        sb.AppendLine("    const box = li.querySelector('input.select-col');");
+        sb.AppendLine("    if (box) { box.checked = !box.checked; updateSelectionButtons(); }");
         sb.AppendLine("  }));");
         sb.AppendLine("  deleteBtn?.addEventListener('click', () => {");
-        sb.AppendLine("    const items = checkboxes.filter(x => x.checked).map(x => ({");
+        sb.AppendLine("    const selected = checkboxes.filter(x => x.checked).map(x => ({");
         sb.AppendLine("      url: x.dataset.url || '',");
         sb.AppendLine("      createdAt: x.dataset.createdAt || ''");
         sb.AppendLine("    }));");
-        sb.AppendLine("    if (items.length === 0 || !window.chrome?.webview) return;");
+        sb.AppendLine("    if (selected.length === 0 || !window.chrome?.webview) return;");
         sb.AppendLine("    deleteBtn.disabled = true;");
-        sb.AppendLine("    window.chrome.webview.postMessage({ action: 'deleteBookmarks', items });");
+        sb.AppendLine("    window.chrome.webview.postMessage({ action: 'deleteBookmarks', items: selected });");
         sb.AppendLine("  });");
         sb.AppendLine("})();");
         sb.AppendLine("</script>");

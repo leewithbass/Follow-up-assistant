@@ -17,7 +17,14 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string home = string.Empty;
     [ObservableProperty] private string playPauseMedia = string.Empty;
     [ObservableProperty] private string homeUrl = string.Empty;
-    [ObservableProperty] private string message = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
+    private string message = string.Empty;
+
+    [ObservableProperty] private bool isError;
+
+    public bool HasMessage => !string.IsNullOrWhiteSpace(Message);
 
     public SettingsViewModel(ISettingsService settingsService, AppConfiguration config)
     {
@@ -32,19 +39,21 @@ public partial class SettingsViewModel : ObservableObject
         var hotkeys = new[] { Back, Forward, Refresh, ToggleVisibility, Home, PlayPauseMedia };
         if (hotkeys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != hotkeys.Length)
         {
-            Message = "快捷键重复，无法保存";
+            IsError = true;
+            Message = "快捷键存在重复，无法保存";
             return;
         }
 
-        _config.Hotkeys.Back = Back;
-        _config.Hotkeys.Forward = Forward;
-        _config.Hotkeys.Refresh = Refresh;
-        _config.Hotkeys.ToggleVisibility = ToggleVisibility;
-        _config.Hotkeys.Home = Home;
-        _config.Hotkeys.PlayPauseMedia = PlayPauseMedia;
-        _config.Browser.HomeUrl = HomeUrl;
+        _config.Hotkeys.Back = Back.Trim();
+        _config.Hotkeys.Forward = Forward.Trim();
+        _config.Hotkeys.Refresh = Refresh.Trim();
+        _config.Hotkeys.ToggleVisibility = ToggleVisibility.Trim();
+        _config.Hotkeys.Home = Home.Trim();
+        _config.Hotkeys.PlayPauseMedia = PlayPauseMedia.Trim();
+        _config.Browser.HomeUrl = HomeUrl.Trim();
 
         await _settingsService.SaveAsync(_config);
+        IsError = false;
         Message = "设置已保存";
     }
 
@@ -56,7 +65,8 @@ public partial class SettingsViewModel : ObservableObject
         _config.Browser = defaults.Browser;
         _config.Hotkeys = defaults.Hotkeys;
         LoadFromConfig();
-        Message = "已恢复默认值";
+        IsError = false;
+        Message = "已恢复默认设置";
     }
 
     private void LoadFromConfig()
@@ -68,6 +78,7 @@ public partial class SettingsViewModel : ObservableObject
         Home = _config.Hotkeys.Home;
         PlayPauseMedia = _config.Hotkeys.PlayPauseMedia;
         HomeUrl = _config.Browser.HomeUrl;
+        IsError = false;
         Message = string.Empty;
     }
 }

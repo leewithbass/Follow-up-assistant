@@ -1,20 +1,20 @@
 # FloatBrowser
 
-FloatBrowser 是一款轻量级的 Windows 桌面悬浮浏览器，基于 `C# + .NET 8 + WPF + WebView2` 构建。
+FloatBrowser 是一款轻量级的 Windows 桌面悬浮浏览器，基于 `C# + .NET 9 + WPF (Fluent) + WebView2` 构建。
 
 专为游戏、直播、多任务处理或监控网页内容时快速侧边浏览而设计。
 
 ## 技术栈
 
 - `C#`
-- `.NET 8`
+- `.NET 9` (WPF Windows 11 Fluent 主题)
 - `WPF`
 - `Microsoft.Web.WebView2`
 
 ## 环境要求
 
-- Windows 10/11 x64
-- `.NET 8 SDK`
+- Windows 10/11 x64（Windows 11 支持 Mica 材质与圆角窗口）
+- `.NET 9 SDK`
 - WebView2 Runtime
 
 ## 功能特性

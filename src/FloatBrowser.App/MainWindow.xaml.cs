@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using FloatBrowser.App.Application;
 using FloatBrowser.App.Infrastructure;
@@ -36,6 +39,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WindowAppearanceHelper.Attach(this, ActionBar);
         _host = ((App)System.Windows.Application.Current).Host ?? throw new InvalidOperationException("AppHost not initialized");
         var appFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FloatBrowser");
         _logger = new FileLogger(appFolder);
@@ -65,6 +69,7 @@ public partial class MainWindow : Window
         ResizeMode = ResizeMode.CanResize;
         Topmost = _viewModel.IsTopmost;
         Opacity = _viewModel.OpacityValue;
+        WindowAppearanceHelper.Apply(this, ActionBar);
 
         await _browserService.InitializeAsync(BrowserView);
         await _viewModel.InitializeAsync();
@@ -79,6 +84,7 @@ public partial class MainWindow : Window
             else if (args.PropertyName == nameof(MainWindowViewModel.OpacityValue))
             {
                 Opacity = _viewModel.OpacityValue;
+                WindowAppearanceHelper.Apply(this, ActionBar);
             }
             else if (args.PropertyName == nameof(MainWindowViewModel.StatusMessage))
             {
@@ -131,10 +137,10 @@ public partial class MainWindow : Window
         SetMenuEnabled(MenuStop, _viewModel.IsLoading);
 
         SetMenuChecked(MenuTopmost, _viewModel.IsTopmost);
-        SetMenuChecked(MenuOpacity100, _viewModel.OpacityValue >= 0.95);
-        SetMenuChecked(MenuOpacity90, Math.Abs(_viewModel.OpacityValue - 0.9) < 0.01);
-        SetMenuChecked(MenuOpacity80, Math.Abs(_viewModel.OpacityValue - 0.8) < 0.01);
-        SetMenuChecked(MenuOpacity70, _viewModel.OpacityValue <= 0.71);
+        SetMenuChecked(MenuOpacity100, _viewModel.IsOpacity100);
+        SetMenuChecked(MenuOpacity90, _viewModel.IsOpacity90);
+        SetMenuChecked(MenuOpacity80, _viewModel.IsOpacity80);
+        SetMenuChecked(MenuOpacity70, _viewModel.IsOpacity70);
     }
 
     private void SetMenuEnabled(uint commandId, bool enabled)
@@ -235,6 +241,49 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OnAddressButtonClick(object sender, RoutedEventArgs e)
+    {
+        await OpenAddressAsync();
+    }
+
+    private void OnMoreButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (MoreButton.ContextMenu is null)
+        {
+            return;
+        }
+
+        MoreButton.ContextMenu.DataContext = _viewModel;
+        MoreButton.ContextMenu.PlacementTarget = MoreButton;
+        MoreButton.ContextMenu.Placement = PlacementMode.Bottom;
+        MoreButton.ContextMenu.IsOpen = true;
+    }
+
+    private async void OnAddBookmarkMenuClick(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.AddBookmarkAsync();
+    }
+
+    private async void OnBookmarksMenuClick(object sender, RoutedEventArgs e)
+    {
+        await OpenBookmarksAsync();
+    }
+
+    private void OnOpacityMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item &&
+            item.Tag is string raw &&
+            double.TryParse(raw, CultureInfo.InvariantCulture, out var opacity))
+        {
+            _viewModel.OpacityValue = opacity;
+        }
+    }
+
+    private void OnSettingsMenuClick(object sender, RoutedEventArgs e)
+    {
+        OpenSettings();
+    }
+
     private async Task OpenAddressAsync()
     {
         var currentUrl = await _browserService.GetCurrentUrlAsync();
@@ -253,6 +302,12 @@ public partial class MainWindow : Window
         {
             _viewModel.AddressText = win.SelectedUrl;
             await _viewModel.OpenAsync();
+            return;
+        }
+
+        if (_viewModel.IsBookmarksHome)
+        {
+            await _viewModel.HomeAsync();
         }
     }
 

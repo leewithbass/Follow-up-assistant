@@ -10,9 +10,17 @@ internal static class NativeMethods
     public const int WM_NCRBUTTONUP = 0x00A5;
     public const int WM_INITMENUPOPUP = 0x0117;
     public const int WM_SYSCOMMAND = 0x0112;
+    public const int WM_THEMECHANGED = 0x031A;
+    public const int WM_SETTINGCHANGE = 0x001A;
     public const int WH_MOUSE_LL = 14;
     public const int WM_XBUTTONDOWN = 0x020B;
     public const int WM_XBUTTONUP = 0x020C;
+    public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+    public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
+    public const int DWMWCP_ROUND = 2;
+    public const int DWMSBT_NONE = 1;
+    public const int DWMSBT_MAINWINDOW = 2;
     public const int HTNOWHERE = 0;
     public const int HTCLIENT = 1;
     public const int HTCAPTION = 2;
@@ -76,6 +84,21 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     public static extern uint CheckMenuItem(IntPtr hMenu, uint uIDCheckItem, uint uCheck);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS pMarInset);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MARGINS
+    {
+        public int cxLeftWidth;
+        public int cxRightWidth;
+        public int cyTopHeight;
+        public int cyBottomHeight;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct MSLLHOOKSTRUCT

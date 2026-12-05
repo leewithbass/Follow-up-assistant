@@ -6,26 +6,219 @@
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         mc:Ignorable="d"
         Title="FloatBrowser"
+        Icon="pack://application:,,,/Assets/FloatBrowser.ico"
         Height="600"
         Width="960"
-        MinHeight="360"
-        MinWidth="520"
+        MinHeight="320"
+        MinWidth="480"
         ResizeMode="CanResize">
-    <Grid Background="#0B1118">
-        <wv2:WebView2 x:Name="BrowserView" />
-        <Border x:Name="StatusBadge"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                Margin="12"
-                Padding="10,5"
-                CornerRadius="999"
-                Background="#9618212B"
-                BorderBrush="#28FFFFFF"
-                BorderThickness="1"
-                IsHitTestVisible="False">
-            <TextBlock Text="{Binding StatusMessage}"
-                       Foreground="#F3F5F7"
-                       FontSize="12"/>
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border x:Name="ActionBar"
+                Grid.Row="0"
+                Padding="8,5"
+                Background="{DynamicResource LayerFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- 导航按钮组 -->
+                <StackPanel Grid.Column="0"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Button Style="{StaticResource AppIconButtonStyle}"
+                            Command="{Binding BackCommand}"
+                            IsEnabled="{Binding CanGoBack}"
+                            Content="&#xE72B;"
+                            ToolTip="后退"
+                            AutomationProperties.Name="后退"/>
+                    <Button Style="{StaticResource AppIconButtonStyle}"
+                            Margin="2,0,0,0"
+                            Command="{Binding ForwardCommand}"
+                            IsEnabled="{Binding CanGoForward}"
+                            Content="&#xE72A;"
+                            ToolTip="前进"
+                            AutomationProperties.Name="前进"/>
+                    <Button Margin="2,0,0,0"
+                            Command="{Binding RefreshOrStopCommand}"
+                            AutomationProperties.Name="刷新或停止">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource AppIconButtonStyle}">
+                                <Setter Property="Content" Value="&#xE72C;"/>
+                                <Setter Property="ToolTip" Value="刷新"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                                        <Setter Property="Content" Value="&#xE711;"/>
+                                        <Setter Property="ToolTip" Value="停止加载"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Style="{StaticResource AppIconButtonStyle}"
+                            Margin="2,0,0,0"
+                            Command="{Binding HomeCommand}"
+                            Content="&#xE80F;"
+                            ToolTip="主页"
+                            AutomationProperties.Name="主页"/>
+                </StackPanel>
+
+                <!-- 地址栏按钮 -->
+                <Button x:Name="AddressButton"
+                        Grid.Column="1"
+                        Margin="8,0"
+                        Style="{StaticResource AppAddressPillButtonStyle}"
+                        Click="OnAddressButtonClick"
+                        ToolTip="{Binding AddressText}"
+                        AutomationProperties.Name="打开地址">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   Margin="0,0,7,0"
+                                   VerticalAlignment="Center"
+                                   FontFamily="{StaticResource AppGlyphFont}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="&#xE774;"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsBookmarksHome}" Value="True">
+                                            <Setter Property="Text" Value="&#xE728;"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding DisplayAddressText}"
+                                   FontSize="12.5"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                    </Grid>
+                </Button>
+
+                <!-- 操作栏状态提示 -->
+                <Border x:Name="StatusBadge"
+                        Grid.Column="2"
+                        Margin="0,0,6,0"
+                        Padding="8,3"
+                        CornerRadius="12"
+                        BorderThickness="1"
+                        VerticalAlignment="Center"
+                        MaxWidth="148"
+                        Visibility="Collapsed">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource SystemFillColorAttentionBackgroundBrush}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding StatusMessage}"
+                               FontSize="11.5"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+
+                <!-- 窗口与更多菜单 -->
+                <StackPanel Grid.Column="3"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <ToggleButton Style="{StaticResource AppIconToggleButtonStyle}"
+                                  IsChecked="{Binding IsTopmost, Mode=TwoWay}"
+                                  Content="&#xE718;"
+                                  ToolTip="切换窗口置顶"
+                                  AutomationProperties.Name="置顶"/>
+                    <Button x:Name="MoreButton"
+                            Margin="2,0,0,0"
+                            Style="{StaticResource AppIconButtonStyle}"
+                            Content="&#xE712;"
+                            Click="OnMoreButtonClick"
+                            ToolTip="更多操作"
+                            AutomationProperties.Name="更多操作">
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="MoreContextMenu"
+                                         FontFamily="{StaticResource AppUiFont}">
+                                <MenuItem Header="添加书签" Click="OnAddBookmarkMenuClick">
+                                    <MenuItem.Icon>
+                                        <TextBlock FontFamily="{StaticResource AppGlyphFont}" Text="&#xE728;" FontSize="13"/>
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="书签列表..." Click="OnBookmarksMenuClick">
+                                    <MenuItem.Icon>
+                                        <TextBlock FontFamily="{StaticResource AppGlyphFont}" Text="&#xE8A5;" FontSize="13"/>
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                                <Separator/>
+                                <MenuItem Header="窗口透明度">
+                                    <MenuItem.Icon>
+                                        <TextBlock FontFamily="{StaticResource AppGlyphFont}" Text="&#xE790;" FontSize="13"/>
+                                    </MenuItem.Icon>
+                                    <MenuItem Header="100%（不透明）"
+                                              IsCheckable="True"
+                                              IsChecked="{Binding IsOpacity100, Mode=OneWay}"
+                                              Tag="1.0"
+                                              Click="OnOpacityMenuClick"/>
+                                    <MenuItem Header="90%"
+                                              IsCheckable="True"
+                                              IsChecked="{Binding IsOpacity90, Mode=OneWay}"
+                                              Tag="0.9"
+                                              Click="OnOpacityMenuClick"/>
+                                    <MenuItem Header="80%"
+                                              IsCheckable="True"
+                                              IsChecked="{Binding IsOpacity80, Mode=OneWay}"
+                                              Tag="0.8"
+                                              Click="OnOpacityMenuClick"/>
+                                    <MenuItem Header="70%"
+                                              IsCheckable="True"
+                                              IsChecked="{Binding IsOpacity70, Mode=OneWay}"
+                                              Tag="0.7"
+                                              Click="OnOpacityMenuClick"/>
+                                </MenuItem>
+                                <Separator/>
+                                <MenuItem Header="设置..." Click="OnSettingsMenuClick">
+                                    <MenuItem.Icon>
+                                        <TextBlock FontFamily="{StaticResource AppGlyphFont}" Text="&#xE713;" FontSize="13"/>
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </Grid>
         </Border>
+
+        <wv2:WebView2 x:Name="BrowserView"
+                      Grid.Row="1"/>
     </Grid>
 </Window>
