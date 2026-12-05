@@ -2,34 +2,54 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="打开地址"
-        Height="156"
-        Width="520"
+        Icon="pack://application:,,,/Assets/FloatBrowser.ico"
+        Width="500"
+        MinWidth="420"
+        SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
-    <Grid Margin="14">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TextBlock Text="输入网址"
-                   FontSize="14"
-                   FontWeight="SemiBold"/>
-        <TextBox x:Name="UrlTextBox"
-                 Grid.Row="1"
-                 Margin="0,10,0,0"
-                 MinWidth="420"
-                 KeyDown="OnUrlTextBoxKeyDown"/>
-        <StackPanel Grid.Row="2"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    Margin="0,14,0,0">
-            <Button Content="取消"
-                    Margin="0,0,8,0"
-                    Click="OnCancel"/>
-            <Button Content="打开"
-                    IsDefault="True"
-                    Click="OnOpen"/>
+
+        <StackPanel Grid.Row="0" Margin="18,16,18,14">
+            <TextBlock Text="输入网址"
+                       FontSize="15"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <TextBlock Text="支持完整网址（https://...）、域名（如 bilibili.com）或 app://bookmarks"
+                       Style="{StaticResource AppCaptionTextStyle}"
+                       Margin="0,4,0,12"/>
+            <TextBox x:Name="UrlTextBox"
+                     FontSize="13"
+                     Padding="10,7"
+                     TextChanged="OnUrlTextChanged"
+                     KeyDown="OnUrlTextBoxKeyDown"/>
+            <TextBlock x:Name="ErrorTextBlock"
+                       Margin="0,6,0,0"
+                       FontSize="12"
+                       Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                       Visibility="Collapsed"/>
         </StackPanel>
+
+        <Border Grid.Row="1"
+                Padding="18,12"
+                Background="{DynamicResource LayerFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right">
+                <Button Content="取消"
+                        IsCancel="True"
+                        Margin="0,0,8,0"
+                        Click="OnCancel"/>
+                <Button Content="打开"
+                        IsDefault="True"
+                        Style="{DynamicResource AccentButtonStyle}"
+                        Click="OnOpen"/>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>
